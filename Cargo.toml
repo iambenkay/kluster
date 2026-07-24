@@ -11,10 +11,9 @@ bench = false
 
 [features]
 default = ["generic-uefi"]
-# default = ["device", "rpi5"]
 emulator = ["ltr-rgb"]
 device = []
-rpi5 = ["raspi"]
+rpi5 = ["raspi", "device"]
 rpi4 = ["raspi"]
 raspi = []
 generic-uefi = ["dep:uefi"]

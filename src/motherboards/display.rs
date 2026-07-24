@@ -1,9 +1,9 @@
 use crate::color;
 use crate::geometry;
-#[cfg(any(feature = "generic-uefi"))]
-use crate::motherboards::generic_uefi::frame::UefiFrameBuffer;
 use crate::types::KernelResult;
 
+#[cfg(any(feature = "generic-uefi"))]
+use super::generic_uefi::frame::UefiFrameBuffer;
 #[cfg(any(feature = "raspi"))]
 use super::raspberrypi::hdmi::RaspiHdmiBuffer;
 

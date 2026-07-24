@@ -3,14 +3,14 @@ RUSTFLAGS_PI5 = "-C target-cpu=cortex-a76 -C link-arg=--library-path=src/motherb
 RUSTFLAGS_PI4 = "-C target-cpu=cortex-a72 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 
 [tasks.compile]
-script = "RUSTFLAGS=${RUSTFLAGS_PI5} cargo objcopy --release  -- --strip-all -O binary target/kernel_2712.img"
+script = "RUSTFLAGS=${RUSTFLAGS_PI5} cargo objcopy --target aarch64-unknown-none-softfloat --release --no-default-features --features rpi5  -- --strip-all -O binary target/kernel_2712.img"
 
 [tasks.compile-emulate]
-script = "RUSTFLAGS=${RUSTFLAGS_PI4} cargo objcopy --release --no-default-features --features emulator,rpi4  -- --strip-all -O binary target/kernel_2712.img"
+script = "RUSTFLAGS=${RUSTFLAGS_PI4} cargo objcopy --target aarch64-unknown-none-softfloat --release --no-default-features --features emulator,rpi4  -- --strip-all -O binary target/kernel_2712.img"
 
 [tasks.compile-uefi]
 command = "cargo"
-args = ["build", "--release", "--target", "aarch64-unknown-uefi"]
+args = ["build", "--release", "--target", "aarch64-unknown-uefi", "--no-default-features", "--features", "generic-uefi"]
 
 [tasks.qemu-uefi-disk]
 command = "mkdir"

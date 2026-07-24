@@ -1,5 +1,3 @@
-use core::fmt::Write;
-
 pub struct UefiWriter;
 
 impl core::fmt::Write for UefiWriter {

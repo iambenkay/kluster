@@ -34,6 +34,10 @@ impl Color {
         Self::from_rgb(0xFF, 0xFF, 0xFF)
     }
 
+    pub fn rgba(&self) -> (u8, u8, u8, u8) {
+        (self.r, self.g, self.b, self.a)
+    }
+
     fn to_rgb565(&self) -> u16 {
         let r = (self.r as u16 >> 3) & 0x1F;
         let g = (self.g as u16 >> 2) & 0x3F;
