@@ -1,12 +1,18 @@
 use crate::color;
 use crate::geometry;
+#[cfg(any(feature = "generic-uefi"))]
+use crate::motherboards::generic_uefi::display::UefiFrameBuffer;
 use crate::types::KernelResult;
 
-use super::raspberrypi::hdmi::HdmiBuffer;
+#[cfg(any(feature = "raspi"))]
+use super::raspberrypi::hdmi::RaspiHdmiBuffer;
 
 pub fn display_buffer() -> KernelResult<impl DisplayBuffer> {
-    #[cfg(any(feature = "rpi5", feature = "rpi4"))]
-    HdmiBuffer::new()
+    #[cfg(any(feature = "raspi"))]
+    return RaspiHdmiBuffer::new();
+
+    #[cfg(any(feature = "generic-uefi"))]
+    UefiFrameBuffer::new()
 }
 
 pub trait DisplayBuffer {

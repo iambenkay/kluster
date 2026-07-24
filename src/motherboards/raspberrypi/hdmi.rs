@@ -7,9 +7,9 @@ use crate::{
     types::{KernelError, KernelResult},
 };
 
-pub struct HdmiBuffer;
+pub struct RaspiHdmiBuffer;
 
-impl HdmiBuffer {
+impl RaspiHdmiBuffer {
     pub fn new() -> KernelResult<Self> {
         if init_buffer() {
             Ok(Self)
@@ -19,7 +19,7 @@ impl HdmiBuffer {
     }
 }
 
-impl DisplayBuffer for HdmiBuffer {
+impl DisplayBuffer for RaspiHdmiBuffer {
     fn clear(&self, color: &Color) {
         clear(color);
     }
