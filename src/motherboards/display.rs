@@ -1,7 +1,7 @@
 use crate::color;
 use crate::geometry;
 #[cfg(any(feature = "generic-uefi"))]
-use crate::motherboards::generic_uefi::display::UefiFrameBuffer;
+use crate::motherboards::generic_uefi::frame::UefiFrameBuffer;
 use crate::types::KernelResult;
 
 #[cfg(any(feature = "raspi"))]
