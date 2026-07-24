@@ -19,5 +19,6 @@ fn _start_rust() -> ! {
 #[cfg(feature = "generic-uefi")]
 #[uefi::entry]
 fn _start() -> Status {
-    crate::kernel::main();
+    crate::println!("kluster: UEFI entry reached, stdout OK");
+    loop {}
 }

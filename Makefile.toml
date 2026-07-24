@@ -1,12 +1,29 @@
 [env]
-RUSTFLAGS = "-C target-cpu=cortex-a76 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
+RUSTFLAGS_PI5 = "-C target-cpu=cortex-a76 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 RUSTFLAGS_PI4 = "-C target-cpu=cortex-a72 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 
 [tasks.compile]
-script = "RUSTFLAGS=${RUSTFLAGS} cargo objcopy --release  -- --strip-all -O binary target/kernel_2712.img"
+script = "RUSTFLAGS=${RUSTFLAGS_PI5} cargo objcopy --release  -- --strip-all -O binary target/kernel_2712.img"
 
 [tasks.compile-emulate]
 script = "RUSTFLAGS=${RUSTFLAGS_PI4} cargo objcopy --release --no-default-features --features emulator,rpi4  -- --strip-all -O binary target/kernel_2712.img"
+
+[tasks.compile-uefi]
+command = "cargo"
+args = ["build", "--release", "--target", "aarch64-unknown-uefi"]
+
+[tasks.qemu-uefi-disk]
+command = "mkdir"
+args = ["-p", "target/uefi_disk/EFI/BOOT"]
+
+[tasks.copy-uefi-firmware]
+command = "bash"
+args = ["copy_aarch64_uefi_firmware.sh"]
+
+[tasks.copy-uefi]
+dependencies = ["copy-uefi-firmware", "qemu-uefi-disk"]
+command = "cp"
+args = ["-p", "target/aarch64-unknown-uefi/release/op_sys.efi", "target/uefi_disk/EFI/BOOT/bootaa64.efi"]
 
 [tasks.sync]
 dependencies = ["compile"]
@@ -29,4 +46,18 @@ args = [
     "stdio",
     "-display",
     "cocoa",
+]
+
+[tasks.uefi]
+dependencies = ["compile-uefi", "copy-uefi"]
+command = "qemu-system-aarch64"
+args = [
+    "-M", "virt",
+    "-cpu", "host",
+    "-accel", "hvf",
+    "-m", "2048",
+    "-bios", "target/aarch64-unknown-uefi/edk2-aarch64-code.fd",
+    "-drive", "file=fat:rw:target/uefi_disk,format=raw,if=virtio",
+    "-serial", "stdio",
+    "-display","cocoa",
 ]
