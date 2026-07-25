@@ -167,12 +167,14 @@ impl DisplayBuffer {
 
     fn write_color(&self, addr: usize, color: &Color) {
         let bgr = self.0.bgr;
-        let (r, g, b, a) = color.rgba();
-        let packed = if bgr {
-            u32::from_le_bytes([b, g, r, a])
-        } else {
-            u32::from_le_bytes([r, g, b, a])
-        };
+
+        if self.0.bpp == 2 {
+            let packed = if bgr { color.bgr565() } else { color.rgb565() };
+            return unsafe {
+                core::ptr::write_volatile(addr as *mut u16, packed);
+            };
+        }
+        let packed = if bgr { color.bgra() } else { color.rgba() };
         unsafe {
             core::ptr::write_volatile(addr as *mut u32, packed);
         }
