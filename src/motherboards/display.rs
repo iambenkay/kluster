@@ -5,7 +5,7 @@ use crate::{color::Color, println};
 #[cfg(feature = "generic-uefi")]
 use super::generic_uefi::frame::get_uefi_frame_config;
 #[cfg(feature = "raspi")]
-use super::raspberrypi::hdmi::get_raspi_frame_config;
+use super::raspberrypi::frame::get_raspi_frame_config;
 
 static mut DISPLAY_BUFFER: DisplayBuffer = DisplayBuffer(FrameConfig::empty());
 
