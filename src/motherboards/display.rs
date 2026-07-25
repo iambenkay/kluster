@@ -7,7 +7,7 @@ use super::generic_uefi::frame::get_uefi_frame_config;
 #[cfg(any(feature = "raspi"))]
 use super::raspberrypi::hdmi::get_raspi_frame_config;
 
-static mut DISPLAY_BUFFER: DisplayBuffer = DisplayBuffer(FrameConfig::new());
+static mut DISPLAY_BUFFER: DisplayBuffer = DisplayBuffer(FrameConfig::empty());
 
 static mut DISPLAY_BUFFER_SET: bool = false;
 
@@ -47,7 +47,7 @@ pub struct FrameConfig {
 }
 
 impl FrameConfig {
-    pub const fn new() -> Self {
+    pub const fn empty() -> Self {
         FrameConfig {
             base: 0,
             size: 0,
