@@ -2,10 +2,10 @@
 RUSTFLAGS_PI5 = "-C target-cpu=cortex-a76 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 RUSTFLAGS_PI4 = "-C target-cpu=cortex-a72 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 
-[tasks.compile]
+[tasks.compile-raspi5]
 script = "RUSTFLAGS=${RUSTFLAGS_PI5} cargo objcopy --target aarch64-unknown-none-softfloat --release --no-default-features --features rpi5  -- --strip-all -O binary target/kernel_2712.img"
 
-[tasks.compile-emulate]
+[tasks.compile-qemu-raspi4]
 script = "RUSTFLAGS=${RUSTFLAGS_PI4} cargo objcopy --target aarch64-unknown-none-softfloat --release --no-default-features --features emulator,rpi4  -- --strip-all -O binary target/kernel_2712.img"
 
 [tasks.compile-uefi]
@@ -25,7 +25,7 @@ dependencies = ["copy-uefi-firmware", "qemu-uefi-disk"]
 command = "cp"
 args = ["-p", "target/aarch64-unknown-uefi/release/op_sys.efi", "target/uefi_disk/EFI/BOOT/bootaa64.efi"]
 
-[tasks.sync]
+[tasks.sync-raspi5]
 dependencies = ["compile"]
 command = "cp"
 args = ["target/kernel_2712.img", "/Volumes/bootfs/kernel_2712.img"]
@@ -34,8 +34,8 @@ args = ["target/kernel_2712.img", "/Volumes/bootfs/kernel_2712.img"]
 command = "bash"
 args = ["pad_512.sh", "target/kernel_2712.img"]
 
-[tasks.emulate]
-dependencies = ["compile-emulate", "pad-binary"]
+[tasks.qemu-raspi4]
+dependencies = ["compile-qemu-raspi4", "pad-binary"]
 command = "qemu-system-aarch64"
 args = [
     "-machine",
@@ -48,7 +48,12 @@ args = [
     "cocoa",
 ]
 
-[tasks.uefi]
+[tasks.vbox-disk]
+dependencies = ["compile-uefi"]
+command = "bash"
+args = ["create_vbox_disk.sh"]
+
+[tasks.qemu-uefi]
 dependencies = ["compile-uefi", "copy-uefi"]
 command = "qemu-system-aarch64"
 args = [

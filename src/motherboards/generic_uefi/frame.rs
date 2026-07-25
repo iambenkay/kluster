@@ -20,13 +20,6 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
         return Err(KernelError::BufferInitError);
     };
 
-    if let Some(biggest) = gop.modes().max_by_key(|mode| {
-        let (w, h) = mode.info().resolution();
-        w * h
-    }) {
-        gop.set_mode(&biggest).ok();
-    }
-
     let bgr = match gop.current_mode_info().pixel_format() {
         PixelFormat::Rgb => false,
         PixelFormat::Bgr => true,

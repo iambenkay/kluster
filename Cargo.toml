@@ -32,14 +32,3 @@ uefi = { version = "0.39.0", optional = true }
 
 [target.'cfg(target_arch = "aarch64")'.dependencies]
 aarch64-cpu = { version = "9.x.x" }
-
-# UEFI features
-# - alloc
-# - global_allocator
-# - jiff02
-# - log-debugcon
-# - logger
-# - panic_handler
-# - qemu
-# - time03
-# - unstable

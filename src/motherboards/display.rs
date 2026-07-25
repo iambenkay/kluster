@@ -2,9 +2,9 @@ use crate::geometry;
 use crate::types::KernelResult;
 use crate::{color::Color, println};
 
-#[cfg(any(feature = "generic-uefi"))]
+#[cfg(feature = "generic-uefi")]
 use super::generic_uefi::frame::get_uefi_frame_config;
-#[cfg(any(feature = "raspi"))]
+#[cfg(feature = "raspi")]
 use super::raspberrypi::hdmi::get_raspi_frame_config;
 
 static mut DISPLAY_BUFFER: DisplayBuffer = DisplayBuffer(FrameConfig::empty());

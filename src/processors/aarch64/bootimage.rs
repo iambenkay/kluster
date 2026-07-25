@@ -18,6 +18,6 @@ fn _start_rust() -> ! {
 
 #[cfg(feature = "generic-uefi")]
 #[uefi::entry]
-fn _start() -> Status {
+fn _start_rust() -> Status {
     crate::kernel::main();
 }
