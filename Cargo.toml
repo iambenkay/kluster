@@ -10,6 +10,7 @@ test = false
 bench = false
 
 [features]
+# default = ["device", "rpi5"]
 default = ["generic-uefi"]
 emulator = ["ltr-rgb"]
 device = []
