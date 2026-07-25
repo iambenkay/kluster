@@ -26,7 +26,7 @@ command = "cp"
 args = ["-p", "target/aarch64-unknown-uefi/release/op_sys.efi", "target/uefi_disk/EFI/BOOT/bootaa64.efi"]
 
 [tasks.sync-raspi5]
-dependencies = ["compile"]
+dependencies = ["compile-raspi5"]
 command = "cp"
 args = ["target/kernel_2712.img", "/Volumes/bootfs/kernel_2712.img"]
 

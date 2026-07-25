@@ -12,13 +12,12 @@ bench = false
 [features]
 # default = ["device", "rpi5"]
 default = ["generic-uefi"]
-emulator = ["ltr-rgb"]
+emulator = []
 device = []
 rpi5 = ["raspi", "device"]
 rpi4 = ["raspi"]
 raspi = []
 generic-uefi = ["dep:uefi"]
-ltr-rgb = []
 
 [profile.dev]
 panic = "abort"
