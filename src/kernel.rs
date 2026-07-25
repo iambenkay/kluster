@@ -1,6 +1,6 @@
 use crate::color::Color;
 use crate::geometry::Point;
-use crate::motherboards::display::{self, DisplayBuffer};
+use crate::motherboards::display;
 
 pub fn main() -> ! {
     if display::set_display_buffer().is_ok() {

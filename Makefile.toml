@@ -57,7 +57,9 @@ args = [
     "-accel", "hvf",
     "-m", "2048",
     "-bios", "target/aarch64-unknown-uefi/edk2-aarch64-code.fd",
-    "-drive", "file=fat:rw:target/uefi_disk,format=raw,if=virtio",
+    "-drive", "id=hd0,file=fat:rw:target/uefi_disk,format=raw,if=none",
+    "-device", "virtio-blk-pci,drive=hd0",
+    "-device", "ramfb",
     "-serial", "stdio",
     "-display","cocoa",
 ]
