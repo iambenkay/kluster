@@ -60,7 +60,9 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
 }
 
 fn get_max_1920w_resolution(gop: &mut ScopedProtocol<GraphicsOutput>) -> (u32, u32) {
-    let mut max_res = (0_u32, 0_u32);
+    let mut modes = gop.modes();
+
+    let mut max_mode = modes.next().expect("GOP modes was empty so it panicked");
 
     for mode in gop.modes() {
         let (w, h) = mode.info().resolution();
@@ -70,8 +72,13 @@ fn get_max_1920w_resolution(gop: &mut ScopedProtocol<GraphicsOutput>) -> (u32, u
                 .expect("ModeInfo was invalid so it panicked");
             return (w as u32, h as u32);
         } else {
-            max_res = (w as u32, h as u32);
+            max_mode = mode;
         }
     }
-    max_res
+
+    gop.set_mode(&max_mode)
+        .expect("ModeInfo was invalid so it panicked");
+
+    let (w, h) = max_mode.info().resolution();
+    (w as u32, h as u32)
 }
