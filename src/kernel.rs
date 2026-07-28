@@ -25,5 +25,5 @@ pub fn main() -> ! {
         });
     }
 
-    loop {}
+    crate::processors::wait_forever()
 }

@@ -16,7 +16,7 @@ impl core::fmt::Write for GenericWriter {
 }
 
 fn con_newline() {
-    let _ = with_display_buffer(|buffer| unsafe {
+    with_display_buffer(|buffer| unsafe {
         CON_X = 0;
         CON_Y += 8 * CON_SCALE + 2;
         if CON_Y + 8 * CON_SCALE > buffer.height() {
