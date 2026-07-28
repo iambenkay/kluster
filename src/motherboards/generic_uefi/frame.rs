@@ -42,8 +42,7 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
     uefi::system::with_stdout(|stdout| {
         write!(
             stdout,
-            "uefi: GOP ok {}x{} stride={} base={:#x} size={} bgr={}\r\n",
-            width, height, stride, base, size, bgr
+            "uefi: GOP ok {width}x{height} stride={stride} base={base:#x} size={size} bgr={bgr}\r\n",
         )
     })
     .ok();
