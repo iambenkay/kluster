@@ -10,12 +10,14 @@ test = false
 bench = false
 
 [features]
-default = ["device", "rpi5"]
-emulator = ["ltr-rgb"]
+# default = ["device", "rpi5"]
+default = ["generic-uefi"]
+emulator = []
 device = []
-rpi5 = []
-rpi4 = []
-ltr-rgb = []
+rpi5 = ["raspi", "device"]
+rpi4 = ["raspi"]
+raspi = []
+generic-uefi = ["dep:uefi"]
 
 [profile.dev]
 panic = "abort"
@@ -23,6 +25,9 @@ panic = "abort"
 [profile.release]
 lto = true
 panic = "abort"
+
+[dependencies]
+uefi = { version = "0.39.0", optional = true }
 
 [target.'cfg(target_arch = "aarch64")'.dependencies]
 aarch64-cpu = { version = "9.x.x" }

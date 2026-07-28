@@ -1,15 +1,32 @@
 [env]
-RUSTFLAGS = "-C target-cpu=cortex-a76 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
+RUSTFLAGS_PI5 = "-C target-cpu=cortex-a76 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 RUSTFLAGS_PI4 = "-C target-cpu=cortex-a72 -C link-arg=--library-path=src/motherboards/raspberrypi -C link-arg=--script=kernel.ld"
 
-[tasks.compile]
-script = "RUSTFLAGS=${RUSTFLAGS} cargo objcopy --release  -- --strip-all -O binary target/kernel_2712.img"
+[tasks.compile-raspi5]
+script = "RUSTFLAGS=${RUSTFLAGS_PI5} cargo objcopy --target aarch64-unknown-none-softfloat --release --no-default-features --features rpi5  -- --strip-all -O binary target/kernel_2712.img"
 
-[tasks.compile-emulate]
-script = "RUSTFLAGS=${RUSTFLAGS_PI4} cargo objcopy --release --no-default-features --features emulator,rpi4  -- --strip-all -O binary target/kernel_2712.img"
+[tasks.compile-qemu-raspi4]
+script = "RUSTFLAGS=${RUSTFLAGS_PI4} cargo objcopy --target aarch64-unknown-none-softfloat --release --no-default-features --features emulator,rpi4  -- --strip-all -O binary target/kernel_2712.img"
 
-[tasks.sync]
-dependencies = ["compile"]
+[tasks.compile-uefi]
+command = "cargo"
+args = ["build", "--release", "--target", "aarch64-unknown-uefi", "--no-default-features", "--features", "generic-uefi"]
+
+[tasks.qemu-uefi-disk]
+command = "mkdir"
+args = ["-p", "target/uefi_disk/EFI/BOOT"]
+
+[tasks.copy-uefi-firmware]
+command = "bash"
+args = ["copy_aarch64_uefi_firmware.sh"]
+
+[tasks.copy-uefi]
+dependencies = ["copy-uefi-firmware", "qemu-uefi-disk"]
+command = "cp"
+args = ["-p", "target/aarch64-unknown-uefi/release/op_sys.efi", "target/uefi_disk/EFI/BOOT/bootaa64.efi"]
+
+[tasks.sync-raspi5]
+dependencies = ["compile-raspi5"]
 command = "cp"
 args = ["target/kernel_2712.img", "/Volumes/bootfs/kernel_2712.img"]
 
@@ -17,8 +34,8 @@ args = ["target/kernel_2712.img", "/Volumes/bootfs/kernel_2712.img"]
 command = "bash"
 args = ["pad_512.sh", "target/kernel_2712.img"]
 
-[tasks.emulate]
-dependencies = ["compile-emulate", "pad-binary"]
+[tasks.qemu-raspi4]
+dependencies = ["compile-qemu-raspi4", "pad-binary"]
 command = "qemu-system-aarch64"
 args = [
     "-machine",
@@ -29,4 +46,25 @@ args = [
     "stdio",
     "-display",
     "cocoa",
+]
+
+[tasks.vbox-disk]
+dependencies = ["compile-uefi"]
+command = "bash"
+args = ["create_vbox_disk.sh"]
+
+[tasks.qemu-uefi]
+dependencies = ["compile-uefi", "copy-uefi"]
+command = "qemu-system-aarch64"
+args = [
+    "-M", "virt",
+    "-cpu", "host",
+    "-accel", "hvf",
+    "-m", "2048",
+    "-bios", "target/aarch64-unknown-uefi/edk2-aarch64-code.fd",
+    "-drive", "id=hd0,file=fat:rw:target/uefi_disk,format=raw,if=none",
+    "-device", "virtio-blk-pci,drive=hd0",
+    "-device", "ramfb",
+    "-serial", "stdio",
+    "-display","cocoa",
 ]

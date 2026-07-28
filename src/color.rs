@@ -34,30 +34,25 @@ impl Color {
         Self::from_rgb(0xFF, 0xFF, 0xFF)
     }
 
-    fn to_rgb565(&self) -> u16 {
+    pub fn rgba(&self) -> u32 {
+        u32::from_le_bytes([self.r, self.g, self.b, self.a])
+    }
+
+    pub fn bgra(&self) -> u32 {
+        u32::from_le_bytes([self.b, self.g, self.r, self.a])
+    }
+
+    pub fn rgb565(&self) -> u16 {
         let r = (self.r as u16 >> 3) & 0x1F;
         let g = (self.g as u16 >> 2) & 0x3F;
         let b = (self.b as u16 >> 3) & 0x1F;
         (r << 11) | (g << 5) | b
     }
 
-    fn to_rgb(&self) -> u32 {
-        #[cfg(feature = "ltr-rgb")]
-        return u32::from_le_bytes([self.r, self.g, self.b, self.a]);
-
-        #[cfg(not(feature = "ltr-rgb"))]
-        return u32::from_le_bytes([self.b, self.g, self.r, self.a]);
-    }
-}
-
-impl From<&Color> for u32 {
-    fn from(value: &Color) -> Self {
-        value.to_rgb()
-    }
-}
-
-impl From<&Color> for u16 {
-    fn from(value: &Color) -> Self {
-        value.to_rgb565()
+    pub fn bgr565(&self) -> u16 {
+        let b = (self.b as u16 >> 3) & 0x1F;
+        let g = (self.g as u16 >> 2) & 0x3F;
+        let r = (self.r as u16 >> 3) & 0x1F;
+        (b << 11) | (g << 5) | r
     }
 }

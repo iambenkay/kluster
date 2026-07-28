@@ -1,4 +1,3 @@
-pub mod console;
 mod cpu;
-pub mod hdmi;
+pub mod frame;
 pub mod mailbox;
