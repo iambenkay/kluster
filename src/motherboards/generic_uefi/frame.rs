@@ -6,17 +6,17 @@ use uefi::proto::console::gop::{GraphicsOutput, PixelFormat};
 use crate::motherboards::display::FrameConfig;
 use crate::types::{KernelError, KernelResult};
 
-fn diag(msg: &str) {
-    uefi::system::with_stdout(|stdout| stdout.write_str(msg)).ok();
+macro_rules! serial_log {
+    ($($arg:tt)*) => (uefi::system::with_stdout(|stdout| stdout.write_fmt(format_args!("{}\r\n", $($arg)*)).ok()));
 }
 
 pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
     let Ok(handle) = boot::get_handle_for_protocol::<GraphicsOutput>() else {
-        diag("uefi: no GraphicsOutput protocol handle found\r\n");
+        serial_log!("uefi: no GraphicsOutput protocol handle found");
         return Err(KernelError::BufferInitError);
     };
     let Ok(mut gop) = boot::open_protocol_exclusive::<GraphicsOutput>(handle) else {
-        diag("uefi: failed to open GraphicsOutput protocol exclusively\r\n");
+        serial_log!("uefi: failed to open GraphicsOutput protocol exclusively");
         return Err(KernelError::BufferInitError);
     };
 
@@ -24,7 +24,7 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
         PixelFormat::Rgb => false,
         PixelFormat::Bgr => true,
         _ => {
-            diag("uefi: GOP pixel format is Bitmask/BltOnly, unsupported\r\n");
+            serial_log!("uefi: GOP pixel format is Bitmask/BltOnly, unsupported");
             return Err(KernelError::BufferInitError);
         }
     };
@@ -39,13 +39,9 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
     let base = fb.as_mut_ptr() as usize;
     let size = fb.size();
 
-    uefi::system::with_stdout(|stdout| {
-        write!(
-            stdout,
-            "uefi: GOP ok {width}x{height} stride={stride} base={base:#x} size={size} bgr={bgr}\r\n",
-        )
-    })
-    .ok();
+    serial_log!(
+        "uefi: GOP ok {width}x{height} stride={stride} base={base:#x} size={size} bgr={bgr}"
+    );
 
     Ok(FrameConfig {
         base,
