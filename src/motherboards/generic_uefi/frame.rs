@@ -63,7 +63,7 @@ fn get_max_1920w_resolution(gop: &mut ScopedProtocol<GraphicsOutput>) -> (u32, u
 
     let mut max_mode = modes.next().expect("GOP modes was empty so it panicked");
 
-    for mode in gop.modes() {
+    for mode in modes {
         let (w, h) = mode.info().resolution();
 
         if w >= 1920 {
