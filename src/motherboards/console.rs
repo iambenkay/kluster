@@ -31,7 +31,7 @@ fn con_put(b: u8) {
         b'\n' => con_newline(),
         b'\r' => unsafe { CON_X = 0 },
         _ => {
-            let _ = with_display_buffer(|buffer| {
+            with_display_buffer(|buffer| {
                 unsafe {
                     if CON_X + cell > buffer.width() {
                         con_newline();

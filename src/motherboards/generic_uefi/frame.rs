@@ -1,6 +1,6 @@
 use core::fmt::Write;
 
-use uefi::boot;
+use uefi::boot::{self, ScopedProtocol};
 use uefi::proto::console::gop::{GraphicsOutput, PixelFormat};
 
 use crate::motherboards::display::FrameConfig;
@@ -29,7 +29,7 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
         }
     };
 
-    let (width, height) = gop.current_mode_info().resolution();
+    let (width, height) = get_max_1920w_resolution(&mut gop);
 
     let stride_px = gop.current_mode_info().stride();
     let bpp: u32 = 4;
@@ -51,10 +51,27 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
     Ok(FrameConfig {
         base,
         size,
-        width: width as u32,
-        height: height as u32,
+        width,
+        height,
         stride,
         bpp,
         bgr,
     })
+}
+
+fn get_max_1920w_resolution(gop: &mut ScopedProtocol<GraphicsOutput>) -> (u32, u32) {
+    let mut max_res = (0_u32, 0_u32);
+
+    for mode in gop.modes() {
+        let (w, h) = mode.info().resolution();
+
+        if w >= 1920 {
+            gop.set_mode(&mode)
+                .expect("ModeInfo was invalid so it panicked");
+            return (w as u32, h as u32);
+        } else {
+            max_res = (w as u32, h as u32);
+        }
+    }
+    max_res
 }
