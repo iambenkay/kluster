@@ -31,17 +31,13 @@ fn con_put(b: u8) {
         b'\n' => con_newline(),
         b'\r' => unsafe { CON_X = 0 },
         _ => {
-            with_display_buffer(|buffer| {
-                unsafe {
-                    if CON_X + cell > buffer.width() {
-                        con_newline();
-                    }
-                    // Font is uppercase-only; fold lowercase so messages stay legible.
-                    let c = if b.is_ascii_lowercase() { b - 32 } else { b };
-
-                    with_display_buffer(|buffer| buffer.draw_char(c, CON_X, CON_Y, CON_SCALE));
-                    CON_X += cell;
+            with_display_buffer(|buffer| unsafe {
+                if CON_X + cell > buffer.width() {
+                    con_newline();
                 }
+
+                with_display_buffer(|buffer| buffer.draw_char(b, CON_X, CON_Y, CON_SCALE));
+                CON_X += cell;
             });
         }
     }

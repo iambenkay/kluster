@@ -1,7 +1,7 @@
 use core::fmt::Write;
 
 use uefi::boot::{self, ScopedProtocol};
-use uefi::proto::console::gop::{GraphicsOutput, PixelFormat};
+use uefi::proto::console::gop::{GraphicsOutput, Mode, PixelFormat};
 
 use crate::motherboards::display::FrameConfig;
 use crate::types::{KernelError, KernelResult};
@@ -29,9 +29,11 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
         }
     };
 
-    let (width, height) = get_max_1920w_resolution(&mut gop);
+    let mode = get_max_1920w_mode(&mut gop);
 
-    let stride_px = gop.current_mode_info().stride();
+    let (width, height) = mode.info().resolution();
+
+    let stride_px = mode.info().stride();
     let bpp: u32 = 4;
     let stride = stride_px as u32 * bpp;
 
@@ -46,26 +48,26 @@ pub fn get_uefi_frame_config() -> KernelResult<FrameConfig> {
     Ok(FrameConfig {
         base,
         size,
-        width,
-        height,
+        width: width as u32,
+        height: height as u32,
         stride,
         bpp,
         bgr,
     })
 }
 
-fn get_max_1920w_resolution(gop: &mut ScopedProtocol<GraphicsOutput>) -> (u32, u32) {
+fn get_max_1920w_mode(gop: &mut ScopedProtocol<GraphicsOutput>) -> Mode {
     let mut modes = gop.modes();
 
     let mut max_mode = modes.next().expect("GOP modes was empty so it panicked");
 
     for mode in modes {
-        let (w, h) = mode.info().resolution();
+        let (w, _) = mode.info().resolution();
 
         if w >= 1920 {
             gop.set_mode(&mode)
                 .expect("ModeInfo was invalid so it panicked");
-            return (w as u32, h as u32);
+            return mode;
         } else {
             max_mode = mode;
         }
@@ -73,7 +75,5 @@ fn get_max_1920w_resolution(gop: &mut ScopedProtocol<GraphicsOutput>) -> (u32, u
 
     gop.set_mode(&max_mode)
         .expect("ModeInfo was invalid so it panicked");
-
-    let (w, h) = max_mode.info().resolution();
-    (w as u32, h as u32)
+    max_mode
 }
