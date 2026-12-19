@@ -20,6 +20,7 @@
 //------------------------------------------------------------------------------
 _start:
 	// Only proceed on the boot core. Park it otherwise.
+	mov x2, x0  // Preserve the firmware device-tree pointer.
 	mrs	x0, MPIDR_EL1
 	and	x0, x0, {CONST_CORE_ID_MASK}
 	ldr	x1, BOOT_CORE_ID      // provided by __board__/<board_name>/cpu.rs
@@ -27,6 +28,9 @@ _start:
 	bne	.L_parking_loop
 
 	// If execution reaches here, it is the boot core.
+
+	msr daifset, #0xf
+	msr spsel, #1
 
 	// Initialize DRAM.
 	ADR_REL	x0, __bss_start
@@ -45,6 +49,7 @@ _start:
 	mov	sp, x0
 
 	// Jump to Rust code.
+	mov x0, x2
 	b	_start_rust
 
 	// Infinitely wait for events (aka "park the core").

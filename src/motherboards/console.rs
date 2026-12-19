@@ -42,3 +42,10 @@ fn con_put(b: u8) {
         }
     }
 }
+
+pub fn reset_cursor() {
+    unsafe {
+        CON_X = 0;
+        CON_Y = 0;
+    }
+}

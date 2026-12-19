@@ -42,21 +42,22 @@ SECTIONS
     ***********************************************************************************************/
     .text :
     {
+        __kernel_start = .;
         KEEP(*(.text._start))
         *(.text._start_arguments) /* Constants (or statics in Rust speak) read by _start(). */
         *(.text._start_rust)      /* The Rust entry point */
         *(.text*)                 /* Everything else */
     } :segment_code
 
-    .rodata : ALIGN(8) { *(.rodata*) } :segment_code
+    .rodata : ALIGN(4096) { __rodata_start = .; *(.rodata*) } :segment_code
 
     /***********************************************************************************************
     * Data + BSS
     ***********************************************************************************************/
-    .data : { *(.data*) } :segment_data
+    .data : ALIGN(4096) { __data_start = .; *(.data*) } :segment_data
 
     /* Section is zeroed in pairs of u64. Align start and end to 16 bytes */
-    .bss (NOLOAD) : ALIGN(16)
+    .bss (NOLOAD) : ALIGN(4096)
     {
         __bss_start = .;
         *(.bss*);
@@ -68,6 +69,7 @@ SECTIONS
     * Misc
     ***********************************************************************************************/
     .got : { *(.got*) }
+    __kernel_end = .;
     ASSERT(SIZEOF(.got) == 0, "Relocation support not expected")
 
     /DISCARD/ : { *(.comment*) }

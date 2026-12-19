@@ -1,0 +1,32 @@
+name: Kluster tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Host, Pi 5 build and QEMU
+    runs-on: ubuntu-24.04
+    container: rust:slim-trixie
+    timeout-minutes: 20
+    env:
+      KLUSTER_UEFI_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
+    steps:
+      - name: Install boot test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git python3 device-tree-compiler qemu-system-arm qemu-efi-aarch64 seabios
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust targets and image tools
+        run: |
+          rustup toolchain install nightly --profile minimal --component llvm-tools-preview --target aarch64-unknown-none-softfloat,aarch64-unknown-uefi
+      - name: Run core suite
+        run: python3 -B tests/run.py core_suite

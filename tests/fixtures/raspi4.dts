@@ -1,0 +1,28 @@
+/dts-v1/;
+/memreserve/ 0x01100000 0x00001000;
+
+/ {
+    compatible = "raspberrypi,4-model-b";
+    #address-cells = <2>;
+    #size-cells = <2>;
+
+    chosen {
+        linux,initrd-start = <0 0x01200000>;
+        linux,initrd-end = <0 0x01200500>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+        firmware@1000010 {
+            reg = <0 0x01000010 0 0x1000>;
+            no-map;
+        };
+    };
+
+    memory@0 {
+        device_type = "memory";
+        reg = <0 0 0 0x3c000000>;
+    };
+};

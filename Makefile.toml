@@ -68,3 +68,31 @@ args = [
     "-serial", "stdio",
     "-display","cocoa",
 ]
+
+[tasks.test]
+command = "python3"
+args = ["-B", "tests/run.py", "core_suite"]
+
+[tasks.test-host]
+command = "python3"
+args = ["-B", "tests/run.py", "HostTests", "HarnessTests"]
+
+[tasks.test-qemu]
+command = "python3"
+args = ["-B", "tests/run.py", "CoreTests", "QemuUefiTests"]
+
+[tasks.test-vbox]
+command = "python3"
+args = ["-B", "tests/run.py", "VirtualBoxTests"]
+
+[tasks.test-uefi]
+command = "python3"
+args = ["-B", "tests/run.py", "QemuUefiTests", "VirtualBoxTests"]
+
+[tasks.test-raspi4]
+command = "python3"
+args = ["-B", "tests/run.py", "CoreTests"]
+
+[tasks.test-all]
+command = "python3"
+args = ["-B", "tests/run.py"]

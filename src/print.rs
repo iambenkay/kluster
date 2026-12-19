@@ -16,5 +16,8 @@ macro_rules! println {
 #[doc(hidden)]
 pub fn _print(args: fmt::Arguments) {
     use core::fmt::Write;
-    motherboards::console().write_fmt(args).unwrap();
+    motherboards::diagnostics(args);
+    if motherboards::display::is_initialized() {
+        let _ = motherboards::console::GenericWriter.write_fmt(args);
+    }
 }

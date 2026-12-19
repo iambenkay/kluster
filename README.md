@@ -1,6 +1,8 @@
 # kluster
 
-Disclaimer: This README is AI-generated but was thoroughly reviewed and edited. The actual source code of this project is purely hand-written.
+Kluster is an AI-assisted project. Benjamin is the primary stakeholder and decision maker.
+
+[Design handbook](docs/README.md) · [Implementation phases](docs/phases.md)
 
 ## Introduction
 
@@ -32,7 +34,63 @@ once and shared across every target.
   [`uefi`](https://crates.io/crates/uefi) crate's `#[entry]` macro. Firmware
   loads and relocates the PE/COFF binary itself, so there's no hand-written
   boot assembly or linker script for this variant.
-- Panic handler halts the CPU (`wfe`); no console output on panic yet.
+- Boot reports the entry exception level, MIDR and MPIDR. Both paths enter
+  EL1 on a kernel stack with interrupts masked. EL2 entry uses an exception
+  return to EL1. Other entry levels halt with a diagnostic.
+- The Pi installs fatal exception vectors before discovery. UEFI installs
+  them immediately after a successful `ExitBootServices`. A fault switches
+  to a dedicated 16 KiB stack before reporting the saved processor state.
+- A Rust panic reports its source location and message to available outputs,
+  then halts. The Pi 5 needs a working framebuffer for visible diagnostics.
+
+### Physical memory discovery
+
+Both boot paths construct [BootInfo](src/boot.rs) with the entry CPU state,
+discovery source, exact kernel image bounds, optional framebuffer and a
+[physical memory map](src/memory.rs). The diagnostic trace prints half-open
+address ranges in ascending order. Only complete 4 KiB pages count as usable.
+Reservations cover every page they touch. Adjacent ranges of the same kind
+merge, and gaps remain unavailable. The early map can hold 256 ranges before
+compaction. An overflow, conflict or missing kernel backing stops boot.
+
+- **Pi firmware.** Kluster preserves the [AArch64 entry pointer](https://docs.kernel.org/arch/arm64/booting.html)
+  in `x0`. The [device-tree reader](src/motherboards/raspberrypi/fdt.rs)
+  accepts the [version 17 layout](https://devicetree-specification.readthedocs.io/en/stable/flattened-format.html),
+  including multiple RAM banks, static reserved-memory ranges, the reservation
+  block and an optional initial ramdisk. It protects the blob, low boot stack,
+  kernel through BSS, known device windows and framebuffer. Without a tree,
+  including QEMU's legacy tag boot, the [ARM memory mailbox query](https://github.com/raspberrypi/firmware/wiki/Mailbox-property-interface)
+  describes a single bank with 32-bit base and size. It cannot enumerate
+  additional banks. Malformed trees fail discovery instead of triggering this fallback.
+- **UEFI.** Kluster reads the loaded image bounds and
+  [PE section permissions](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers),
+  releases the protocol handles and uses the final
+  [memory map](https://uefi.org/htmlspecs/ACPI_Spec_6_4_html/15_System_Address_Map_Interfaces/uefi-getmemorymap-boot-services-function.html)
+  returned by the boot services exit helper. Only ordinary conventional
+  memory becomes available. Loader, boot services, runtime, ACPI, device
+  and unrecognized ranges stay excluded. The full graphics allocation is
+  reserved even if it exceeds the visible image.
+
+### Memory ownership
+
+The printed byte count describes usable RAM at handoff. The
+[frame allocator](src/frames.rs) takes contiguous runs from the first
+suitable extent and coalesces adjacent runs on release. It excludes page
+zero. The free list has room for 256 extents. A release that cannot fit
+returns ownership of the run to its caller.
+
+The [shared mapping policy](src/mappings.rs) describes identity mappings.
+The [AArch64 backend](src/processors/aarch64/mmu.rs) builds four levels of
+translation tables using 4 KiB pages and aligned 2 MiB blocks. Only kernel
+code is executable, and it is read-only. RAM uses write-back caching,
+device registers use Device-nGnRE and the framebuffer is non-cacheable.
+Firmware reservations, page zero and the guards below both stacks stay
+unmapped. All mappings are privileged. The boot CPU uses a 128 KiB stack.
+
+The [kernel heap](src/heap.rs) owns 64 KiB with one unmapped page on each
+side. Boot checks translation permissions, heap alignment, oversized
+allocation failure, deallocation and reuse of a physical frame. The CPU
+parks after the boot demonstration. There is no scheduler or user space yet.
 
 ### Graphics
 
@@ -69,17 +127,19 @@ built the config:
   UEFI GOP) go through the same drawing code without either corrupting the
   other.
 
-### Text
+### Text and diagnostics
 
-- **8×8 bitmap font** covering uppercase `A–Z`, digits `0–9`, and `:`.
-- Scalable glyph rendering (`draw_char`) that paints white glyph / black cell
-  so re-drawing self-clears.
-- **Framebuffer-backed `println!` console** (`motherboards::console::GenericWriter`) —
-  cursor state in the module, handles `\n`/`\r`, folds lowercase to
-  uppercase, wraps at screen width, wraps back to the top when it runs out
-  of vertical space. Shared by both backends: text is drawn as pixels onto
-  whichever `FrameConfig` is active, not routed through a separate
-  UART/serial console.
+- The 8×8 font covers upper and lowercase letters, digits and basic source
+  path punctuation. The framebuffer console wraps at screen edges.
+- The QEMU Pi 4 build mirrors diagnostics to UART0 from early boot. UEFI
+  uses firmware stdout until handoff, then the framebuffer and a PL011
+  serial port when available. The [ACPI reader](src/motherboards/generic_uefi/acpi.rs)
+  uses SPCR or the specific static SRL0 resource emitted by VirtualBox 7.2.
+  Other AML device descriptions require additional support.
+- Synchronous exceptions report the vector slot, saved program counter,
+  processor status and syndrome. Aborts with a valid fault address include it.
+  See the [Arm exception model](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Exception%20model.pdf?revision=a62f2bf2-b08a-4a4f-8cbe-38c67ddf4434#page=16)
+  for the vector layout.
 
 ### Build & run
 
@@ -123,13 +183,17 @@ don't pass features by hand.
 
 ### Adding a new target
 
-Bringing up another board means adding a new `motherboards/<board>/` module
-whose job is just to produce a `FrameConfig` (see `get_raspi_frame_config` /
-`get_uefi_frame_config`) — the drawing, font, and console code in
-`motherboards/display.rs` and `motherboards/console.rs` is already shared and
-doesn't need touching. Wire the new module into `motherboards::mod`'s
-`#[cfg]` gates and `display::set_display_buffer()`, and add a matching
-`cargo make` task with the right target/`RUSTFLAGS`/features.
+Add a board module under `src/motherboards/` and select it in
+[`motherboards/mod.rs`](src/motherboards/mod.rs). Supply the firmware
+entry, diagnostics, display configuration, loaded image layout, device
+reservations and final physical memory inventory. Close firmware services
+before returning memory to the shared kernel.
+
+A CPU backend under `src/processors/` owns register access, privilege
+transitions, exception vectors, translation tables and idle instructions.
+Keep firmware protocols and board addresses out of the CPU backend. Reuse
+the shared boot, allocation and mapping tests and add boot cases for the
+new hardware.
 
 ---
 
@@ -144,14 +208,9 @@ A `BlockDevice` trait with a RAM-backed impl first (embedded disk image via
 the kernel open and read files by path (`/HELLO.TXT`) and print their
 contents through the console. Short 8.3 names first; LFN later.
 
-### ⚠️ Exception vectors
+### Recoverable exceptions
 
-Install a `VBAR_EL1` table so CPU faults (data aborts, unaligned access,
-instruction faults) print a diagnostic instead of silently hanging.
-
-### 🧠 MMU + caches
-
-Set up page tables, enable the MMU, and mark RAM as Normal cacheable memory.
+Save and restore exception frames before enabling interrupt-driven execution.
 
 ### ⏱ Timers & interrupts
 
@@ -174,12 +233,6 @@ parsing, high-speed switch, and DMA-based block reads. Drops into the same
 
 Extend the 8×8 glyph table to cover lowercase and common punctuation, so
 `println!` can render real messages without the current auto-uppercase fold.
-
-### 🧮 Global allocator (`alloc`)
-
-A small bump / linked-list allocator so the kernel can use `Vec`, `Box`,
-`String` after early boot. Enables ergonomic data structures for the
-filesystem, scheduler, etc.
 
 ### 🖥 Host-testable rasterizer
 
@@ -224,8 +277,65 @@ rustup target add aarch64-unknown-none-softfloat --toolchain nightly
 rustup target add aarch64-unknown-uefi --toolchain nightly
 rustup component add llvm-tools-preview --toolchain nightly
 cargo install cargo-binutils cargo-make
-brew install qemu
+brew install qemu dtc
 ```
+
+### Core tests
+
+Run these commands from the repository root with Python 3.11 or newer and the
+build tools above. The full matrix also needs VirtualBox 7.2 with ARM64 guest
+support on Apple Silicon. The VirtualBox backend uses macOS `hdiutil` and
+`sips` to build a temporary boot disk and read the screenshot.
+
+| Command | Coverage |
+| --- | --- |
+| `cargo make test` | Core suite with host tests, Pi 5 build and QEMU |
+| `cargo make test-all` | Core suite plus VirtualBox |
+| `cargo make test-host` | Rust memory, firmware and fault tests plus Python harness checks |
+| `cargo make test-raspi4` | Emulated Pi 4 boot, panic, breakpoint, data abort and guard fault |
+| `cargo make test-qemu` | Pi 4 and UEFI on QEMU |
+| `cargo make test-vbox` | UEFI on VirtualBox |
+| `cargo make test-uefi` | Shared UEFI tests on both backends |
+
+[GitHub Actions](.github/workflows/test.yml) runs the same core suite as
+`cargo make test` on pushes to `main` and pull requests targeting `main`.
+It uses a Linux runner with Debian Trixie, QEMU and EDK2. VirtualBox runs
+locally on Apple Silicon with `cargo make test-vbox` or `cargo make test-all`.
+
+The Pi 5 check only compiles the image. The Pi 4 cases exercise both the
+mailbox fallback and an explicit [device-tree fixture](tests/fixtures/raspi4.dts)
+compiled by `dtc`. Host tests include malformed metadata, banks above 4 GiB,
+reservation splitting, address overflow and map capacity. Both UEFI backends
+test 512 MiB and 1 GiB of RAM. The tests independently sum usable regions
+and verify alignment, ordering, image and framebuffer coverage. They
+check that the translation root, guarded heap and recycled frame are
+disjoint and backed by usable RAM. A deliberate read past the heap must
+produce an EL1 translation fault at the exact guard address on both boot paths.
+Injecting a reservation over the image must stop boot before allocation.
+
+Both UEFI backends boot the same
+AArch64 executable with and without a display. With graphics enabled, the
+harness checks the serial boot record, framebuffer dimensions and samples
+the colors of three shapes and the console. Without graphics, it checks the
+fallback diagnostics through boot completion.
+
+**VirtualBox reuse.** The harness creates one dedicated `kluster-test` VM
+and reuses its registered identity on subsequent runs. Each case cold-boots
+with a fresh temporary VDI and serial log. On exit it powers off the guest,
+detaches the disk and disconnects the log. The registration and firmware
+state persist. The separate interactive `kluster` VM is never used.
+
+Leave `kluster-test` powered off with its SATA port empty. The harness refuses
+a busy VM, an occupied boot port or a VM without its ownership marker.
+A per-user lock prevents concurrent test runs from reconfiguring the same VM.
+The manual setup script below is unnecessary for automated tests.
+
+QEMU launches a fresh process for each case. The harness searches the UEFI
+build directory and QEMU data directories for `edk2-aarch64-code.fd`. Set
+`KLUSTER_UEFI_FIRMWARE` to select a specific file. Run individual cases with
+`python3 -B tests/run.py CoreTests.test_breakpoint`. The `smoke-panic`,
+`smoke-exception`, `smoke-invalid-map`, `smoke-guard` and `smoke-abort` features deliberately halt the emulated
+guest. Use them only through the test harness.
 
 ### Running on QEMU (Raspberry Pi emulation)
 
@@ -302,23 +412,27 @@ cargo make sync-raspi5
 src/
 ├── main.rs              // crate root, module declarations
 ├── kernel.rs             // kernel::main — the platform-agnostic entry
+├── boot.rs               // normalized boot description
+├── memory.rs             // physical ranges, reservations and validation
+├── frames.rs             // physical frame allocation and release
+├── mappings.rs           // permissions and guard pages
+├── heap.rs               // guarded kernel heap
 ├── color.rs               // Color: RGBA storage + component access
 ├── geometry.rs            // Point + basic geometry types
 ├── panic_cfg.rs           // #[panic_handler] + eh_personality
 ├── print.rs               // print! / println! macros
 ├── types.rs               // shared type aliases (KernelError/KernelResult)
 ├── processors/
-│   └── aarch64/           // arch-specific: boot.S + Pi entry, UEFI entry, cpu helpers
+│   └── aarch64/           // AArch64 entry, exception vectors, EL1 and MMU
 └── motherboards/
     ├── display.rs          // FrameConfig + DisplayBuffer — shared drawing, font; board-agnostic
     ├── console.rs          // GenericWriter — framebuffer-backed println! console, shared
     ├── raspberrypi/        // Pi-specific: mailbox, HDMI mode setup, kernel.ld linker script
-    └── generic_uefi/       // UEFI-specific: GOP framebuffer discovery
+    └── generic_uefi/       // UEFI entry, GOP, ACPI, PE image and firmware handoff
 ```
 
-`kernel.rs` talks to `motherboards::display`; each board module's only job is
-producing a `FrameConfig` — all the pixel-pushing, font rendering, and
-console logic lives once in `motherboards/display.rs` and
-`motherboards/console.rs`, shared across every target. Same shape for the
-CPU: `processors::aarch64` for arch code, split by feature between the
-hand-written Pi boot path and the UEFI entry point.
+`kernel.rs` coordinates CPU discovery, diagnostics and display startup.
+Board modules supply frame configuration and platform output. Drawing and
+text rendering are shared. The AArch64 module owns processor state and
+exception entry. See [the test harness](tests/run.py) for reproducible boot
+and fault checks.

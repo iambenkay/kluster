@@ -4,6 +4,10 @@ const MBOX_RESPONSE: u32 = 0x8000_0000;
 const MBOX_FULL: u32 = 0x8000_0000;
 const MBOX_EMPTY: u32 = 0x4000_0000;
 
+pub fn base_address() -> usize {
+    MboxAddress::root()
+}
+
 struct MboxAddress;
 
 impl MboxAddress {
@@ -17,7 +21,7 @@ impl MboxAddress {
     }
     #[inline(always)]
     fn read() -> *const u32 {
-        (Self::root() + 0x00) as *const u32
+        Self::root() as *const u32
     }
     #[inline(always)]
     fn status() -> *const u32 {

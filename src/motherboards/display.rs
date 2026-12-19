@@ -1,28 +1,20 @@
 use crate::geometry;
-use crate::types::KernelResult;
 use crate::{color::Color, println};
-
-#[cfg(feature = "generic-uefi")]
-use super::generic_uefi::frame::get_uefi_frame_config;
-#[cfg(feature = "raspi")]
-use super::raspberrypi::frame::get_raspi_frame_config;
 
 static mut DISPLAY_BUFFER: Option<DisplayBuffer> = None;
 
-pub fn set_display_buffer() -> KernelResult<()> {
-    if matches!(unsafe { DISPLAY_BUFFER }, Some(_)) {
+pub fn is_initialized() -> bool {
+    // The boot core publishes a complete buffer before console output starts.
+    unsafe { DISPLAY_BUFFER }.is_some()
+}
+
+pub fn set_display_buffer(config: FrameConfig) {
+    if is_initialized() {
         panic!("You must call set_display_buffer only once")
     }
-    #[cfg(feature = "raspi")]
-    let config = get_raspi_frame_config()?;
-
-    #[cfg(feature = "generic-uefi")]
-    let config = get_uefi_frame_config()?;
-
     unsafe {
         DISPLAY_BUFFER = Some(DisplayBuffer(config));
     }
-    Ok(())
 }
 
 pub fn with_display_buffer<Func: Fn(DisplayBuffer)>(func: Func) {
@@ -57,13 +49,9 @@ impl DisplayBuffer {
     }
 
     pub fn clear(&self, color: &Color) {
-        let (base, size) = (self.0.base, self.0.size);
-        if base == 0 || size == 0 {
-            return;
-        }
-
-        for i in 0..size / 4 {
-            self.write_color(base + i * 4, color);
+        let visible = self.0.stride as usize * self.0.height as usize;
+        for offset in (0..visible).step_by(self.0.bpp as usize) {
+            self.write_color(self.0.base + offset, color);
         }
     }
 
@@ -233,6 +221,10 @@ fn glyph(c: u8) -> [u8; 8] {
         b'X' => [0x88, 0x88, 0x50, 0x20, 0x50, 0x88, 0x88, 0x00],
         b'Y' => [0x88, 0x88, 0x50, 0x20, 0x20, 0x20, 0x20, 0x00],
         b'Z' => [0xF8, 0x08, 0x10, 0x20, 0x40, 0x80, 0xF8, 0x00],
+        b'.' => [0, 0, 0, 0, 0, 0x30, 0x30, 0],
+        b'/' => [0x08, 0x08, 0x10, 0x20, 0x40, 0x80, 0x80, 0],
+        b'_' => [0, 0, 0, 0, 0, 0, 0xF8, 0],
+        b'-' => [0, 0, 0, 0xF8, 0, 0, 0, 0],
         b':' => [0x00, 0x20, 0x20, 0x00, 0x00, 0x20, 0x20, 0x00],
         b'a' => [0x00, 0x00, 0x70, 0x08, 0x78, 0x88, 0x78, 0x00],
         b'b' => [0x80, 0x80, 0xB0, 0xC8, 0x88, 0x88, 0xF0, 0x00],

@@ -78,7 +78,9 @@ pub fn get_raspi_frame_config() -> KernelResult<FrameConfig> {
         let width = mbox_get(5);
         let height = mbox_get(6);
         let stride = mbox_get(33);
-        let bpp = if width != 0 { stride / width } else { 4 };
+        let bpp = stride
+            .checked_div(width)
+            .ok_or(KernelError::BufferInitError)?;
         let bgr = mbox_get(24) != 1;
 
         Ok(FrameConfig {
